@@ -1,0 +1,19 @@
+name: 공부 알림
+on:
+  schedule:
+    - cron: '47 22 * * 0-4'  # 한국 시간 월~금 오전 7:47
+    - cron: '23 12 * * *'    # 한국 시간 매일 오후 9:23
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node push/send.mjs
+        env:
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          SITE: https://${{ github.repository_owner }}.github.io
