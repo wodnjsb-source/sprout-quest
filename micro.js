@@ -1,0 +1,59 @@
+// 번개 출동: 몇 초 안에 끝내는 조경 미니게임과 OX 퀴즈가 번갈아 나온다. 다섯 번마다 빨라진다.
+function makeMicro(api){
+ const{app,shuf,quiz,record,sfx,buzz,calm,done,art}=api;
+ let g=null,raf=0,timers=[];
+ const later=(f,ms)=>{const t=setTimeout(f,ms);timers.push(t);return t;};
+ const stop=()=>{cancelAnimationFrame(raf);timers.forEach(clearTimeout);timers=[];};
+ const L='stroke="#2b2a4c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
+ const S=(b,vb='0 0 100 100')=>`<svg viewBox="${vb}" aria-hidden="true">${b}</svg>`;
+ const WEED=S(P('M50 92C48 70 50 60 50 48','none',L)+P('M50 66Q20 64 10 34Q42 36 50 66Z','#7fae3a',L)+P('M50 58Q82 56 92 24Q58 28 50 58Z','#93c24a',L)+P('M50 50Q36 24 50 6Q64 24 50 50Z','#6b9a2f',L));
+ const BLOOM=S(P('M50 94V52','none',L)+P('M50 78Q30 76 26 62Q44 62 50 78Z','#5fc25a',L)+[0,1,2,3,4].map(i=>C(50+Math.cos(i*1.257-1.57)*19,34+Math.sin(i*1.257-1.57)*19,13,'#ff8fb4',L)).join('')+C(50,34,10,'#ffd93b',L));
+ const pt=(e,b)=>[e.clientX-b.left,e.clientY-b.top];
+ const GAMES={
+ weed:{say:'잡초만 뽑아라!',t:5,run(el,win,lose){let n=0;const K=shuf([1,1,1,1,0,0,0,0,0]);el.innerHTML=`<div class="mg-soil">${K.map((w,i)=>`<button data-w="${w}" aria-label="${w?'잡초':'꽃'}" style="--r:${(i*37%17)-8}deg">${w?WEED:BLOOM}</button>`).join('')}</div>`;
+  el.onpointerdown=e=>{const b=e.target.closest('button');if(!b||b.classList.contains('gone'))return;if(b.dataset.w==='0'){b.classList.add('oops');return lose('꽃을 뽑아 버렸어요');}b.classList.add('gone');sfx('pull');buzz(12);if(++n===4)win();};}},
+ cut:{say:'마른 가지를 잘라라!',t:5,run(el,win){let n=0;const B=[[150,300,40,235],[150,300,262,240],[150,215,52,140],[150,215,255,150],[150,140,95,60],[150,140,215,62]],dead=shuf([0,1,2,3,4,5]).slice(0,3);
+  el.innerHTML=`<svg class="mg-tree" viewBox="0 0 300 400" role="img" aria-label="마른 가지 세 개가 있는 나무">${R(0,370,300,30,'#7cc95f')}${P('M150 372V90','none','stroke="#7a4a2a" stroke-width="26" stroke-linecap="round"')}${B.map(([a,b,c,d],i)=>`<g class="br" data-i="${i}" data-dead="${dead.includes(i)?1:0}">${P(`M${a} ${b}L${c} ${d}`,'none',`stroke="${dead.includes(i)?'#c9a67c':'#8a5a3b'}" stroke-width="13" stroke-linecap="round"`)}${dead.includes(i)?P(`M${(a+c*2)/3} ${(b+d*2)/3}l-14 -20M${c} ${d}l12 -16`,'none','stroke="#c9a67c" stroke-width="6" stroke-linecap="round"'):C(c,d,27,'#4fae4a')+C((a+c*3)/4,(b+d*3)/4-14,20,'#6cc95a')}${P(`M${a} ${b}L${c} ${d}`,'none','stroke="#0000" stroke-width="46"')}</g>`).join('')}</svg><p class="mg-tip">마른 가지를 손가락으로 쓱!</p>`;
+  const at=(x,y)=>{const b=document.elementFromPoint(x,y)?.closest?.('.br');if(!b||b.dataset.dead!=='1'||b.classList.contains('off'))return;b.classList.add('off');sfx('snip');buzz(12);if(++n===3)win();};
+  let p=null;const hit=e=>{const[x,y]=p||[e.clientX,e.clientY],k=Math.max(1,Math.ceil(Math.hypot(e.clientX-x,e.clientY-y)/14));for(let i=1;i<=k;i++)at(x+(e.clientX-x)*i/k,y+(e.clientY-y)*i/k);p=[e.clientX,e.clientY];};
+  el.onpointerdown=e=>{p=null;hit(e);};el.onpointermove=e=>{if(p)hit(e);};el.onpointerup=el.onpointercancel=()=>{p=null;};}},
+ water:{say:'선까지만 물 줘라!',t:6,run(el,win,lose,live){let v=0,on=false,lo=62+Math.random()*12,hi=lo+17;el.innerHTML=`<div class="mg-pot"><div class="mg-tank"><i></i><b style="bottom:${lo}%;height:${hi-lo}%">여기!</b></div><button class="mg-can">꾹 누르기</button></div>`;const bar=el.querySelector('i'),can=el.querySelector('.mg-can');
+  el.onpointerdown=e=>{if(e.target===can){on=true;can.classList.add('on');}};const up=()=>{if(!on)return;on=false;can.classList.remove('on');if(v>=lo&&v<=hi)win();else if(v>4)lose(v<lo?'물이 모자라요':'물이 넘쳤어요');};el.onpointerup=el.onpointercancel=el.onpointerleave=up;
+  live(dt=>{if(on){v+=dt*52*g.fast;bar.style.height=Math.min(100,v)+'%';if(v>99){on=false;lose('물이 넘쳤어요');}}});}},
+ level:{say:'수평을 맞춰라!',t:6,run(el,win,lose,live){let t=Math.random()*3,x=0;el.innerHTML=`<div class="mg-lv"><div class="mg-tube"><i></i><b></b></div><button class="mg-can">지금!</button></div>`;const i=el.querySelector('i');
+  live(dt=>{t+=dt*2.3*g.fast;x=Math.sin(t)*42;i.style.left=50+x+'%';el.querySelector('.mg-tube').style.transform=`rotate(${x/7}deg)`;});el.onpointerdown=e=>{if(!e.target.closest('.mg-can'))return;Math.abs(x)<9/Math.max(1,g.fast*.8)?win():lose('조금 기울었어요');};}},
+ plant:{say:'구덩이에 심어라!',t:5,run(el,win){const left=Math.random()<.5;el.innerHTML=`<div class="mg-field"><div class="mg-hole" style="left:${left?8:58}%"></div><div class="mg-tr" style="left:${left?60:10}%">${S(P('M50 84V56','none','stroke="#7a4a2a" stroke-width="10"')+C(50,34,27,'#5fc25a',L)+C(32,44,14,'#74d06a')+P('M30 82H70L62 98H38Z','#b0713f',L))}</div></div><p class="mg-tip">나무를 끌어다 놓기</p>`;const tr=el.querySelector('.mg-tr'),h=el.querySelector('.mg-hole');let o=null;
+  el.onpointerdown=e=>{const b=tr.getBoundingClientRect(),[x,y]=pt(e,b);if(x>-20&&y>-20&&x<b.width+20&&y<b.height+20){o=[e.clientX,e.clientY,tr.offsetLeft,tr.offsetTop];tr.classList.add('up');}};
+  el.onpointermove=e=>{if(!o)return;tr.style.left=o[2]+e.clientX-o[0]+'px';tr.style.top=o[3]+e.clientY-o[1]+'px';};
+  el.onpointerup=el.onpointercancel=()=>{if(!o)return;o=null;tr.classList.remove('up');const a=tr.getBoundingClientRect(),b=h.getBoundingClientRect();if(Math.hypot(a.left+a.width/2-b.left-b.width/2,a.bottom-b.top-b.height/2)<72){tr.classList.add('in');sfx('land');win();}};}},
+ bug:{say:'송충이를 잡아라!',t:5,run(el,win,lose,live){let n=0,t=Math.random()*9;const B=[[22,24],[66,38],[30,64],[70,74]];
+  el.innerHTML=`<div class="mg-leaf">${B.map(([x,y])=>`<button aria-label="송충이" style="left:${x}%;top:${y}%">${S([0,1,2].map(i=>C(74-i*22,58+(i%2)*4,17,i%2?'#93c62f':'#b6df3c',L)).join('')+C(24,44,21,'#c8ec57',L)+C(17,42,4,'#2b2a4c')+C(31,42,4,'#2b2a4c')+P('M17 24L11 10M31 24L37 10M18 53Q24 59 30 53','none',L))}</button>`).join('')}</div>`;const E=[...el.querySelectorAll('button')];
+  live(dt=>{t+=dt*3.2*g.fast;E.forEach((b,i)=>{if(!b.classList.contains('gone'))b.style.transform=`translate(-50%,-50%) translate(${Math.sin(t+i*2)*34}px,${Math.cos(t*1.3+i)*22}px)`;});});
+  el.onpointerdown=e=>{const b=e.target.closest('button');if(!b||b.classList.contains('gone'))return;b.classList.add('gone');sfx('pull');buzz(12);if(++n===4)win();};}},
+ sun:{say:'구름을 치워라!',t:5,run(el,win){let n=0,o=null;el.innerHTML=`<div class="mg-sky">${S([...Array(8)].map((_,i)=>P(`M100 ${22}V4`,'none',`stroke="#ff9d2b" stroke-width="9" stroke-linecap="round" transform="rotate(${i*45} 100 100)"`)).join('')+C(100,100,58,'#ffd93b',L)+C(80,92,6,'#2b2a4c')+C(120,92,6,'#2b2a4c')+P('M78 114Q100 136 122 114','none',L),'0 0 200 200')}${[[14,20],[34,38],[10,54]].map(([x,y])=>`<div class="cd" style="left:${x}%;top:${y}%">${S(P('M34 86Q6 84 10 58Q14 38 36 42Q44 12 78 20Q100 24 104 44Q136 36 144 62Q146 86 118 86Z','#fff',L),'0 0 154 100')}</div>`).join('')}</div><p class="mg-tip">옆으로 휙 밀기</p>`;
+  el.onpointerdown=e=>{const c=e.target.closest('.cd');if(c)o=[c,e.clientX];};el.onpointermove=e=>{if(!o)return;const d=e.clientX-o[1],c=o[0];c.style.transform=`translateX(${d}px)`;if(Math.abs(d)>75){o=null;c.style.transform=`translateX(${Math.sign(d)*420}px)`;c.style.pointerEvents='none';sfx('move');buzz(12);if(++n===3)win();}};
+  el.onpointerup=el.onpointercancel=()=>{if(o){o[0].style.transform='';o=null;}};}},
+ dig:{say:'마구 두드려 파라!',t:5,run(el,win){let n=0;const N=Math.round(9+g.fast*2);el.innerHTML=`<div class="mg-dig"><div class="hole"></div>${S(P('M52 8H78M65 8V58','none','stroke="#2b2a4c" stroke-width="15" stroke-linecap="round"')+P('M52 8H78M65 8V58','none','stroke="#c98645" stroke-width="7" stroke-linecap="round"')+P('M44 56H86V84Q80 106 65 114Q50 106 44 84Z','#cfd8ea',L),'0 0 130 120')}</div><p class="mg-tip">화면을 빠르게 톡톡톡!</p>`;const h=el.querySelector('.hole'),v=el.querySelector('svg');
+  el.onpointerdown=()=>{n++;sfx('dig');buzz(8);const k=n/N;h.style.width=16+k*56+'%';h.style.height=5+k*24+'%';v.style.transform=`translateY(${n%2?34:0}px) rotate(${n%2?-8:8}deg)`;if(n>=N)win();};}},
+ ox:{say:'맞으면 O, 틀리면 X!',t:8,run(el,win,lose){const q=quiz(),yes=Math.random()<.5,k=yes?0:1+Math.floor(Math.random()*3);el.innerHTML=`<div class="mg-q"><p>${q.q}</p><strong>${q.a[k]}</strong></div><div class="mg-ox"><button data-v="1" class="o" aria-label="맞아요">${S(C(50,50,32,'none','stroke="#fff" stroke-width="15"'))}</button><button data-v="0" class="x" aria-label="틀려요">${S(P('M24 24L76 76M76 24L24 76','none','stroke="#fff" stroke-width="16" stroke-linecap="round"'))}</button></div>`;
+  el.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const ok=(b.dataset.v==='1')===yes;record(q,ok,yes?-1:k);ok?win():lose(`정답: ${q.a[0]}`);};el.miss=()=>`정답: ${q.a[0]}`;}},
+ two:{say:'둘 중 하나!',t:8,run(el,win,lose){const q=quiz(),o=shuf([0,1+Math.floor(Math.random()*3)]);el.innerHTML=`<div class="mg-q"><p>${q.q}</p></div><div class="mg-two">${o.map((k,i)=>`<button data-k="${k}" class="t${i}">${q.a[k]}</button>`).join('')}</div>`;
+  el.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=+b.dataset.k;record(q,k===0,k);k===0?win():lose(`정답: ${q.a[0]}`);};el.miss=()=>`정답: ${q.a[0]}`;}}
+ };
+ const ACTS=['weed','cut','water','level','plant','bug','sun','dig'],COL=['#b5432f','#466a7c','#6b4685','#4f7350','#b86a24'];
+ function start(){stop();g={n:0,score:0,life:4,fast:1,last:'',acts:[]};hud();next();}
+ function hud(){app.innerHTML=`<main class="mg"><header><button data-a="mgout">나가기</button><span class="mg-life" role="img" aria-label="남은 기회 ${g.life}번"></span><b class="mg-score">0</b></header><div class="mg-box"></div><div class="mg-fuse"><i></i></div></main>`;life();}
+ function life(){const e=app.querySelector('.mg-life');e.setAttribute('aria-label',`남은 기회 ${g.life}번`);e.innerHTML=[0,1,2,3].map(i=>S(P('M20 36V18M20 24Q6 22 6 8Q20 8 20 24ZM20 19Q21 5 34 6Q34 18 20 19Z',i<g.life?'#8be36a':'#ffffff40',i<g.life?'stroke="#2b2a4c" stroke-width="3" stroke-linejoin="round"':''),'0 0 40 40')).join('');app.querySelector('.mg-score').textContent=g.score;}
+ function next(){const box=app.querySelector('.mg-box');if(!box||!g)return;const m=app.querySelector('.mg');
+  const up=g.n&&g.n%5===0&&!g.said;if(up){g.said=1;g.fast=Math.min(2,g.fast*1.14);sfx('up');box.className='mg-box cmd';box.innerHTML='<div class="mg-say fast">스피드 업!</div>';m.style.setProperty('--c','#2b2a4c');return later(next,900);}
+  g.said=0;const isQ=g.n%2===1;if(!isQ&&!g.acts.length)g.acts=shuf(ACTS);const k=isQ?(Math.random()<.5?'ox':'two'):g.acts.pop(),G1=GAMES[k];m.style.setProperty('--c',COL[g.n%5]);
+  box.className='mg-box cmd';box.onclick=box.onpointerdown=box.onpointermove=box.onpointerup=box.onpointercancel=box.onpointerleave=null;box.innerHTML=`<div class="mg-say">${G1.say}</div>`;box.miss=null;app.querySelector('.mg-fuse i').style.width='100%';sfx('move');
+  later(()=>play(k,G1,box),isQ?700:850);}
+ function play(k,G1,box){box.className='mg-box';let over=false,fn=null,left=G1.t/g.fast,all=left,prev=performance.now();const fuse=app.querySelector('.mg-fuse i');
+  const end=(ok,why)=>{if(over)return;over=true;cancelAnimationFrame(raf);box.onclick=box.onpointerdown=box.onpointermove=box.onpointerup=box.onpointerleave=null;g.n++;if(ok){g.score++;sfx('ok');}else{g.life--;sfx('no');buzz([40,40,60]);}life();
+   const d=document.createElement('div');d.className='mg-res '+(ok?'good':'bad');d.innerHTML=`${ok?api.O:api.X}${why?`<p>${why}</p>`:''}`;box.append(d);later(()=>g.life>0?next():finish(),ok?620:why?1500:800);};
+  G1.run(box,()=>end(true),w=>end(false,w),f=>fn=f);
+  const loop=now=>{const dt=Math.min(.1,(now-prev)/1000);prev=now;if(document.hidden){raf=requestAnimationFrame(loop);return;}left-=dt;if(fn&&!over)fn(dt);fuse.style.width=Math.max(0,left/all*100)+'%';if(left<=0)return end(false,box.miss?'시간 끝! '+box.miss():'시간 끝!');if(!over)raf=requestAnimationFrame(loop);};if(!over)raf=requestAnimationFrame(loop);}
+ function finish(){const s=g.score;stop();g=null;done(s);}
+ return{start,quit(){stop();const s=g?g.score:0;g=null;return s;},get on(){return!!g;}};
+}
